@@ -9,5 +9,5 @@ node_modules/
 Thumbs.db
 *.log
 
-# 说明：md-open-typora-obsidian-0.0.1.vsix 故意不忽略，
-# 需要提交到仓库以便下次直接下载安装，无需重新打包。
+# 打包产物通过 GitHub Releases 发布（仓库根目录不放 .vsix）
+*.vsix
