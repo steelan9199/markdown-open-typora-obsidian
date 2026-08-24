@@ -1,0 +1,102 @@
+{
+  "name": "md-open-typora-obsidian",
+  "displayName": "Markdown-Open-Typora-Obsidian",
+  "description": "在 VS Code 侧边栏一键用 Typora 或 Obsidian 打开当前 Markdown 文件",
+  "version": "0.0.1",
+  "publisher": "yashu-jiaocheng",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/steelan9199/markdown-open-typora-obsidian"
+  },
+  "license": "MIT",
+  "keywords": [
+    "markdown",
+    "typora",
+    "obsidian",
+    "opener",
+    "launcher"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "Markdown-Open-Typora-Obsidian-sidebar",
+          "title": "Markdown-Open-Typora-Obsidian",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "Markdown-Open-Typora-Obsidian-sidebar": [
+        {
+          "id": "mdOpenTyporaObsidianView",
+          "name": "Markdown-Open-Typora-Obsidian"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "mdOpenTyporaObsidianView",
+        "contents": "选择打开方式\n\n[用 Typora 打开](command:Markdown-Open-Typora-Obsidian.openInTypora)\n\n[用 Obsidian 打开](command:Markdown-Open-Typora-Obsidian.openInObsidian)\n\n---\n\n[设置 Typora 路径](command:Markdown-Open-Typora-Obsidian.setTyporaPath)\n\n[设置 Obsidian 路径](command:Markdown-Open-Typora-Obsidian.setObsidianPath)\n\n[设置 Obsidian Vault 路径](command:Markdown-Open-Typora-Obsidian.setObsidianVaultPath)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "Markdown-Open-Typora-Obsidian.openInTypora",
+        "title": "用 Typora 打开当前 Markdown 文件",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "Markdown-Open-Typora-Obsidian.openInObsidian",
+        "title": "用 Obsidian 打开当前 Markdown 文件",
+        "icon": "$(notebook)"
+      },
+      {
+        "command": "Markdown-Open-Typora-Obsidian.setTyporaPath",
+        "title": "设置 Typora 可执行文件路径",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "Markdown-Open-Typora-Obsidian.setObsidianPath",
+        "title": "设置 Obsidian 可执行文件路径",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "Markdown-Open-Typora-Obsidian.setObsidianVaultPath",
+        "title": "设置 Obsidian Vault 路径",
+        "icon": "$(folder-opened)"
+      }
+    ],
+    "configuration": {
+      "title": "Markdown-Open-Typora-Obsidian",
+      "properties": {
+        "Markdown-Open-Typora-Obsidian.typoraPath": {
+          "type": "string",
+          "default": "",
+          "description": "Typora 可执行文件的完整路径",
+          "markdownDescription": "Typora 可执行文件的完整路径\n\n- macOS: `/Applications/Typora.app/Contents/MacOS/Typora`\n- Windows: `C:\\Program Files\\Typora\\Typora.exe`\n- Linux: 安装路径或 `/usr/bin/typora`"
+        },
+        "Markdown-Open-Typora-Obsidian.obsidianPath": {
+          "type": "string",
+          "default": "",
+          "description": "Obsidian 可执行文件的完整路径",
+          "markdownDescription": "Obsidian 可执行文件的完整路径\n\n- macOS: `/Applications/Obsidian.app/Contents/MacOS/Obsidian`\n- Windows: `C:\\Users\\用户名\\AppData\\Local\\Obsidian\\Obsidian.exe`\n- Linux: 安装路径或 `/usr/bin/obsidian`"
+        },
+        "Markdown-Open-Typora-Obsidian.obsidianVaultPath": {
+          "type": "string",
+          "default": "",
+          "description": "Obsidian Vault 的根目录路径",
+          "markdownDescription": "Obsidian Vault 的根目录路径\n\n- macOS: `/Users/用户名/Documents/my-vault`\n- Windows: `C:\\Users\\用户名\\Documents\\my-vault`\n- Linux: `/home/用户名/Documents/my-vault`"
+        }
+      }
+    }
+  }
+}
