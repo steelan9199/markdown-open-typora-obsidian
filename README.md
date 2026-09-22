@@ -1,3 +1,5 @@
+搭配使用 [obsidian-open-in-vscode](https://github.com/steelan9199/obsidian-open-in-vscode)
+
 # Markdown-Open-Typora-Obsidian
 
 在 VS Code 侧边栏一键用 Typora 或 Obsidian 打开当前 Markdown 文件。
