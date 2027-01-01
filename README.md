@@ -24,7 +24,7 @@
 用 Obsidian 打开时，扩展会：
 
 1. 如果有未保存的修改，先保存当前文件
-2. 在 Vault 的 `external-notes-temp/` 里建立指向该文件的软链接（失败则复制）
+2. 笔记本来就在 Vault 里：不建软链，直接用它在库内的相对路径；笔记在 Vault 外：在 `external-notes-temp/` 里建立指向它的软链接（失败则复制）
 3. 通过 `obsidian://open-in-vscode?vault=<库名>&file=<相对路径>&line=<行>&col=<列>` 唤起 Obsidian
 
 最后一步由 Obsidian 侧的 [obsidian-open-in-vscode](https://github.com/steelan9199/obsidian-open-in-vscode) 插件（2.2.0 及以上，需在库中启用）接收：打开对应笔记、切到编辑视图并把光标放到同一行同一列。没装这个插件时，URI 不会被处理，Obsidian 不会有反应。

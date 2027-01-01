@@ -107,55 +107,73 @@ async function openWithObsidian() {
     }
   }
 
-  const tempDir = path.join(vaultPath, "external-notes-temp");
-  try {
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true });
-    }
-  } catch (err) {
-    vscode.window.showErrorMessage(
-      `无法创建 external-notes-temp 目录: ${err.message}`,
-    );
-    return;
-  }
+  // A note that already lives inside the vault needs no mapping: point
+  // Obsidian at its own vault-relative path, which is already indexed there.
+  const relativeToVault = path.relative(
+    path.resolve(vaultPath),
+    path.resolve(filePath),
+  );
+  const insideVault =
+    relativeToVault.length > 0 &&
+    !relativeToVault.startsWith("..") &&
+    !path.isAbsolute(relativeToVault);
 
-  const fileName = path.basename(filePath);
-  const linkPath = path.join(tempDir, fileName);
-
-  try {
-    if (fs.existsSync(linkPath)) {
-      try {
-        const stat = fs.lstatSync(linkPath);
-        if (stat.isSymbolicLink()) {
-          fs.unlinkSync(linkPath);
-        } else {
-          fs.rmSync(linkPath, { force: true });
-        }
-      } catch (e) {
-        fs.rmSync(linkPath, { force: true });
-      }
-    }
-  } catch (e) {
-    vscode.window.showErrorMessage(`无法清理旧链接: ${e.message}`);
-    return;
-  }
-
-  try {
-    fs.symlinkSync(filePath, linkPath, "file");
-  } catch (symlinkErr) {
+  let relativePath;
+  if (insideVault) {
+    relativePath = relativeToVault.split(path.sep).join("/");
+  } else {
+    const tempDir = path.join(vaultPath, "external-notes-temp");
     try {
-      fs.copyFileSync(filePath, linkPath);
-      const hint =
-        PLATFORM === "win32"
-          ? "（可能需要管理员权限或开启开发者模式），已改为复制文件到 vault"
-          : "，已改为复制文件到 vault";
-      vscode.window.showInformationMessage(`软链接创建失败${hint}`);
-    } catch (copyErr) {
+      if (!fs.existsSync(tempDir)) {
+        fs.mkdirSync(tempDir, { recursive: true });
+      }
+    } catch (err) {
       vscode.window.showErrorMessage(
-        `无法创建链接或复制文件: ${copyErr.message}`,
+        `无法创建 external-notes-temp 目录: ${err.message}`,
       );
       return;
     }
+
+    const fileName = path.basename(filePath);
+    const linkPath = path.join(tempDir, fileName);
+
+    try {
+      if (fs.existsSync(linkPath)) {
+        try {
+          const stat = fs.lstatSync(linkPath);
+          if (stat.isSymbolicLink()) {
+            fs.unlinkSync(linkPath);
+          } else {
+            fs.rmSync(linkPath, { force: true });
+          }
+        } catch (e) {
+          fs.rmSync(linkPath, { force: true });
+        }
+      }
+    } catch (e) {
+      vscode.window.showErrorMessage(`无法清理旧链接: ${e.message}`);
+      return;
+    }
+
+    try {
+      fs.symlinkSync(filePath, linkPath, "file");
+    } catch (symlinkErr) {
+      try {
+        fs.copyFileSync(filePath, linkPath);
+        const hint =
+          PLATFORM === "win32"
+            ? "（可能需要管理员权限或开启开发者模式），已改为复制文件到 vault"
+            : "，已改为复制文件到 vault";
+        vscode.window.showInformationMessage(`软链接创建失败${hint}`);
+      } catch (copyErr) {
+        vscode.window.showErrorMessage(
+          `无法创建链接或复制文件: ${copyErr.message}`,
+        );
+        return;
+      }
+    }
+
+    relativePath = `external-notes-temp/${fileName}`;
   }
 
   // Let Obsidian read the latest saved content, otherwise the line passed
@@ -171,7 +189,6 @@ async function openWithObsidian() {
   // Open through the paired Obsidian plugin (obsidian-open-in-vscode), which
   // handles this URI and puts the cursor on the matching line and column.
   const cursor = editor.selection.active;
-  const relativePath = `external-notes-temp/${fileName}`;
   const uri =
     `obsidian://open-in-vscode?vault=${encodeURIComponent(path.basename(vaultPath))}` +
     `&file=${encodeURIComponent(relativePath)}` +
