@@ -2,7 +2,7 @@
   "name": "md-open-typora-obsidian",
   "displayName": "Markdown-Open-Typora-Obsidian",
   "description": "在 VS Code 侧边栏一键用 Typora 或 Obsidian 打开当前 Markdown 文件",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "publisher": "yashu-jiaocheng",
   "repository": {
     "type": "git",
@@ -45,7 +45,7 @@
     "viewsWelcome": [
       {
         "view": "mdOpenTyporaObsidianView",
-        "contents": "选择打开方式\n\n[用 Typora 打开](command:Markdown-Open-Typora-Obsidian.openInTypora)\n\n[用 Obsidian 打开](command:Markdown-Open-Typora-Obsidian.openInObsidian)\n\n---\n\n[设置 Typora 路径](command:Markdown-Open-Typora-Obsidian.setTyporaPath)\n\n[设置 Obsidian 路径](command:Markdown-Open-Typora-Obsidian.setObsidianPath)\n\n[设置 Obsidian Vault 路径](command:Markdown-Open-Typora-Obsidian.setObsidianVaultPath)"
+        "contents": "选择打开方式\n\n[用 Typora 打开](command:Markdown-Open-Typora-Obsidian.openInTypora)\n\n[用 Obsidian 打开](command:Markdown-Open-Typora-Obsidian.openInObsidian)\n\n---\n\n[设置 Typora 路径](command:Markdown-Open-Typora-Obsidian.setTyporaPath)"
       }
     ],
     "commands": [
@@ -63,16 +63,6 @@
         "command": "Markdown-Open-Typora-Obsidian.setTyporaPath",
         "title": "设置 Typora 可执行文件路径",
         "icon": "$(gear)"
-      },
-      {
-        "command": "Markdown-Open-Typora-Obsidian.setObsidianPath",
-        "title": "设置 Obsidian 可执行文件路径",
-        "icon": "$(gear)"
-      },
-      {
-        "command": "Markdown-Open-Typora-Obsidian.setObsidianVaultPath",
-        "title": "设置 Obsidian Vault 路径",
-        "icon": "$(folder-opened)"
       }
     ],
     "configuration": {
@@ -84,17 +74,11 @@
           "description": "Typora 可执行文件的完整路径",
           "markdownDescription": "Typora 可执行文件的完整路径\n\n- macOS: `/Applications/Typora.app/Contents/MacOS/Typora`\n- Windows: `C:\\Program Files\\Typora\\Typora.exe`\n- Linux: 安装路径或 `/usr/bin/typora`"
         },
-        "Markdown-Open-Typora-Obsidian.obsidianPath": {
+        "Markdown-Open-Typora-Obsidian.obsidianVaultName": {
           "type": "string",
           "default": "",
-          "description": "Obsidian 可执行文件的完整路径（可选，仅作回退）",
-          "markdownDescription": "Obsidian 可执行文件的完整路径（可选，仅作回退）\n\n正常情况下通过 `obsidian://` 链接唤起 Obsidian，不需要填写。只有系统无法打开该链接时才会回退到直接启动这个可执行文件。\n\n- macOS: `/Applications/Obsidian.app/Contents/MacOS/Obsidian`\n- Windows: `C:\\Users\\用户名\\AppData\\Local\\Obsidian\\Obsidian.exe`\n- Linux: 安装路径或 `/usr/bin/obsidian`"
-        },
-        "Markdown-Open-Typora-Obsidian.obsidianVaultPath": {
-          "type": "string",
-          "default": "",
-          "description": "Obsidian Vault 的根目录路径",
-          "markdownDescription": "Obsidian Vault 的根目录路径\n\n- macOS: `/Users/用户名/Documents/my-vault`\n- Windows: `C:\\Users\\用户名\\Documents\\my-vault`\n- Linux: `/home/用户名/Documents/my-vault`"
+          "description": "Obsidian 库名（可选）",
+          "markdownDescription": "用 Obsidian 打开文件时路由到的库名。留空时自动探测：文件在某个库内则用该库；文件在库外则读 Obsidian 的库注册表，只有一个库（或只有一个已打开的库）时用那个库。多库且文件在库外时建议手动填写。"
         }
       }
     }

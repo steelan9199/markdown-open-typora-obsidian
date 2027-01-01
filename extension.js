@@ -1,18 +1,11 @@
 const vscode = require("vscode");
 const { exec } = require("child_process");
 const fs = require("fs");
-const path = require("path");
 const os = require("os");
+const path = require("path");
 
 const PLATFORM = os.platform();
 const CONFIG_NS = "Markdown-Open-Typora-Obsidian";
-
-function resolvePath(p) {
-  if (p.startsWith("~/")) {
-    return path.join(os.homedir(), p.slice(2));
-  }
-  return p;
-}
 
 const PLACEHOLDERS = {
   typoraPath:
@@ -21,18 +14,6 @@ const PLACEHOLDERS = {
       : PLATFORM === "win32"
         ? "例如 C:\\Program Files\\Typora\\Typora.exe"
         : "例如 /usr/bin/typora",
-  obsidianPath:
-    PLATFORM === "darwin"
-      ? "例如 /Applications/Obsidian.app/Contents/MacOS/Obsidian"
-      : PLATFORM === "win32"
-        ? "例如 C:\\Users\\用户名\\AppData\\Local\\Obsidian\\Obsidian.exe"
-        : "例如 /usr/bin/obsidian",
-  vaultPath:
-    PLATFORM === "darwin"
-      ? "例如 /Users/用户名/Documents/my-vault"
-      : PLATFORM === "win32"
-        ? "例如 C:\\Users\\用户名\\Documents\\my-vault"
-        : "例如 /home/用户名/Documents/my-vault",
 };
 
 async function openWithTypora() {
@@ -76,6 +57,74 @@ async function openWithTypora() {
   });
 }
 
+function obsidianConfigDir() {
+  if (PLATFORM === "win32") {
+    return path.join(
+      process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"),
+      "obsidian",
+    );
+  }
+  if (PLATFORM === "darwin") {
+    return path.join(os.homedir(), "Library", "Application Support", "obsidian");
+  }
+  return path.join(
+    process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"),
+    "obsidian",
+  );
+}
+
+function readVaultRegistry() {
+  try {
+    const raw = fs.readFileSync(
+      path.join(obsidianConfigDir(), "obsidian.json"),
+      "utf8",
+    );
+    const data = JSON.parse(raw);
+    const vaults = data && data.vaults ? Object.values(data.vaults) : [];
+    return vaults
+      .filter((v) => v && typeof v.path === "string")
+      .map((v) => ({
+        name: path.basename(v.path.replace(/[\\/]+$/, "")),
+        open: !!v.open,
+      }));
+  } catch (err) {
+    return [];
+  }
+}
+
+// Obsidian routes an incoming obsidian:// link by `path` (vault containing
+// that file) or, when there is no `path`, by `vault`. A file outside every
+// vault has no containing vault, so the link must carry `vault` and put the
+// file in `file` instead of `path`.
+function detectVaultName(filePath) {
+  const configured = vscode.workspace
+    .getConfiguration(CONFIG_NS)
+    .get("obsidianVaultName", "")
+    .trim();
+  if (configured) return configured;
+
+  // File inside a vault: the nearest ancestor that has a .obsidian folder.
+  let dir = path.dirname(filePath);
+  for (;;) {
+    try {
+      if (fs.existsSync(path.join(dir, ".obsidian"))) return path.basename(dir);
+    } catch (err) {
+      // ignore and keep walking up
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+
+  // File outside every vault: fall back to the vault registry, but only
+  // when it is unambiguous (one vault, or one currently open vault).
+  const vaults = readVaultRegistry();
+  if (vaults.length === 1) return vaults[0].name;
+  const open = vaults.filter((v) => v.open);
+  if (open.length === 1) return open[0].name;
+  return "";
+}
+
 async function openWithObsidian() {
   const editor = vscode.window.activeTextEditor;
 
@@ -91,91 +140,6 @@ async function openWithObsidian() {
     return;
   }
 
-  const config = vscode.workspace.getConfiguration(CONFIG_NS);
-
-  let vaultPath = resolvePath(config.get("obsidianVaultPath", ""));
-  if (!vaultPath) {
-    const choice = await vscode.window.showWarningMessage(
-      "尚未配置 Obsidian Vault 路径，是否现在设置？",
-      "设置路径",
-    );
-    if (choice === "设置路径") {
-      vaultPath = await promptForVaultPath();
-    }
-    if (!vaultPath) {
-      return;
-    }
-  }
-
-  // A note that already lives inside the vault needs no mapping: point
-  // Obsidian at its own vault-relative path, which is already indexed there.
-  const relativeToVault = path.relative(
-    path.resolve(vaultPath),
-    path.resolve(filePath),
-  );
-  const insideVault =
-    relativeToVault.length > 0 &&
-    !relativeToVault.startsWith("..") &&
-    !path.isAbsolute(relativeToVault);
-
-  let relativePath;
-  if (insideVault) {
-    relativePath = relativeToVault.split(path.sep).join("/");
-  } else {
-    const tempDir = path.join(vaultPath, "external-notes-temp");
-    try {
-      if (!fs.existsSync(tempDir)) {
-        fs.mkdirSync(tempDir, { recursive: true });
-      }
-    } catch (err) {
-      vscode.window.showErrorMessage(
-        `无法创建 external-notes-temp 目录: ${err.message}`,
-      );
-      return;
-    }
-
-    const fileName = path.basename(filePath);
-    const linkPath = path.join(tempDir, fileName);
-
-    try {
-      if (fs.existsSync(linkPath)) {
-        try {
-          const stat = fs.lstatSync(linkPath);
-          if (stat.isSymbolicLink()) {
-            fs.unlinkSync(linkPath);
-          } else {
-            fs.rmSync(linkPath, { force: true });
-          }
-        } catch (e) {
-          fs.rmSync(linkPath, { force: true });
-        }
-      }
-    } catch (e) {
-      vscode.window.showErrorMessage(`无法清理旧链接: ${e.message}`);
-      return;
-    }
-
-    try {
-      fs.symlinkSync(filePath, linkPath, "file");
-    } catch (symlinkErr) {
-      try {
-        fs.copyFileSync(filePath, linkPath);
-        const hint =
-          PLATFORM === "win32"
-            ? "（可能需要管理员权限或开启开发者模式），已改为复制文件到 vault"
-            : "，已改为复制文件到 vault";
-        vscode.window.showInformationMessage(`软链接创建失败${hint}`);
-      } catch (copyErr) {
-        vscode.window.showErrorMessage(
-          `无法创建链接或复制文件: ${copyErr.message}`,
-        );
-        return;
-      }
-    }
-
-    relativePath = `external-notes-temp/${fileName}`;
-  }
-
   // Let Obsidian read the latest saved content, otherwise the line passed
   // below could point at a different place than what is on disk.
   if (editor.document.isDirty) {
@@ -186,12 +150,18 @@ async function openWithObsidian() {
     }
   }
 
-  // Open through the paired Obsidian plugin (obsidian-open-in-vscode), which
-  // handles this URI and puts the cursor on the matching line and column.
+  // Send the absolute path plus the 1-based cursor. The paired Obsidian
+  // plugin decides whether the file is inside the vault or outside it:
+  // inside it opens the indexed note, outside it opens Obsidian's external
+  // file view. `vault` is what lets Obsidian route the link to the right
+  // vault window; the path itself goes in `file` because Obsidian treats
+  // `path` as "the file must live in some vault".
+  const vaultName = detectVaultName(filePath);
   const cursor = editor.selection.active;
-  const uri =
-    `obsidian://open-in-vscode?vault=${encodeURIComponent(path.basename(vaultPath))}` +
-    `&file=${encodeURIComponent(relativePath)}` +
+  let uri = "obsidian://open-in-vscode?";
+  if (vaultName) uri += `vault=${encodeURIComponent(vaultName)}&`;
+  uri +=
+    `file=${encodeURIComponent(filePath)}` +
     `&line=${cursor.line + 1}&col=${cursor.character + 1}`;
 
   let opened = false;
@@ -202,22 +172,9 @@ async function openWithObsidian() {
   }
   if (opened) return;
 
-  // Fallback for machines where the URI protocol could not be launched:
-  // start Obsidian directly through its command line entry point.
-  const obsidianExe = config.get("obsidianPath", "");
-  if (!obsidianExe) {
-    vscode.window.showErrorMessage(
-      "无法唤起 Obsidian：请确认已安装 Obsidian，并在 Obsidian 中启用 open-in-vscode 插件；或在设置里填写 Obsidian 可执行文件路径作为回退。",
-    );
-    return;
-  }
-
-  const cmd = `"${obsidianExe}" open path="${relativePath}"`;
-  exec(cmd, { cwd: vaultPath }, (error) => {
-    if (error) {
-      vscode.window.showErrorMessage(`无法启动 Obsidian: ${error.message}`);
-    }
-  });
+  vscode.window.showErrorMessage(
+    "无法唤起 Obsidian：请确认已安装 Obsidian，并在 Obsidian 中安装并启用 open-in-vscode 插件（2.3.0 及以上）。",
+  );
 }
 
 async function promptForExePath(appName, configKey) {
@@ -236,30 +193,6 @@ async function promptForExePath(appName, configKey) {
       .getConfiguration(CONFIG_NS)
       .update(configKey, input.trim(), true);
     return input.trim();
-  }
-  return null;
-}
-
-async function promptForVaultPath() {
-  const input = await vscode.window.showInputBox({
-    prompt: "请输入 Obsidian Vault 的根目录路径",
-    placeHolder: PLACEHOLDERS.vaultPath,
-    validateInput: (value) => {
-      if (!value.trim()) {
-        return "路径不能为空";
-      }
-      if (!fs.existsSync(resolvePath(value.trim()))) {
-        return "该路径不存在，请检查后重试";
-      }
-      return null;
-    },
-  });
-  if (input) {
-    const trimmed = input.trim();
-    await vscode.workspace
-      .getConfiguration(CONFIG_NS)
-      .update("obsidianVaultPath", trimmed, true);
-    return resolvePath(trimmed);
   }
   return null;
 }
@@ -286,31 +219,6 @@ async function setExePath(appName, configKey) {
   }
 }
 
-async function setVaultPath() {
-  const config = vscode.workspace.getConfiguration(CONFIG_NS);
-  const currentPath = config.get("obsidianVaultPath", "");
-  const input = await vscode.window.showInputBox({
-    prompt: "请输入 Obsidian Vault 的根目录路径",
-    placeHolder: PLACEHOLDERS.vaultPath,
-    value: currentPath,
-    validateInput: (value) => {
-      if (!value.trim()) {
-        return "路径不能为空";
-      }
-      if (!fs.existsSync(resolvePath(value.trim()))) {
-        return "该路径不存在，请检查后重试";
-      }
-      return null;
-    },
-  });
-  if (input) {
-    await config.update("obsidianVaultPath", input.trim(), true);
-    vscode.window.showInformationMessage(
-      `Obsidian Vault 路径已设置为: ${input.trim()}`,
-    );
-  }
-}
-
 function activate(context) {
   const openTyporaCmd = vscode.commands.registerCommand(
     "Markdown-Open-Typora-Obsidian.openInTypora",
@@ -327,22 +235,10 @@ function activate(context) {
     () => setExePath("Typora", "typoraPath"),
   );
 
-  const setObsidianPathCmd = vscode.commands.registerCommand(
-    "Markdown-Open-Typora-Obsidian.setObsidianPath",
-    () => setExePath("Obsidian", "obsidianPath"),
-  );
-
-  const setObsidianVaultPathCmd = vscode.commands.registerCommand(
-    "Markdown-Open-Typora-Obsidian.setObsidianVaultPath",
-    setVaultPath,
-  );
-
   context.subscriptions.push(
     openTyporaCmd,
     openObsidianCmd,
     setTyporaPathCmd,
-    setObsidianPathCmd,
-    setObsidianVaultPathCmd,
   );
 }
 
