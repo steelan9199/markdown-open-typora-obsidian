@@ -2,7 +2,7 @@
   "name": "md-open-typora-obsidian",
   "displayName": "Markdown-Open-Typora-Obsidian",
   "description": "在 VS Code 侧边栏一键用 Typora 或 Obsidian 打开当前 Markdown 文件",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "yashu-jiaocheng",
   "repository": {
     "type": "git",
@@ -87,8 +87,8 @@
         "Markdown-Open-Typora-Obsidian.obsidianPath": {
           "type": "string",
           "default": "",
-          "description": "Obsidian 可执行文件的完整路径",
-          "markdownDescription": "Obsidian 可执行文件的完整路径\n\n- macOS: `/Applications/Obsidian.app/Contents/MacOS/Obsidian`\n- Windows: `C:\\Users\\用户名\\AppData\\Local\\Obsidian\\Obsidian.exe`\n- Linux: 安装路径或 `/usr/bin/obsidian`"
+          "description": "Obsidian 可执行文件的完整路径（可选，仅作回退）",
+          "markdownDescription": "Obsidian 可执行文件的完整路径（可选，仅作回退）\n\n正常情况下通过 `obsidian://` 链接唤起 Obsidian，不需要填写。只有系统无法打开该链接时才会回退到直接启动这个可执行文件。\n\n- macOS: `/Applications/Obsidian.app/Contents/MacOS/Obsidian`\n- Windows: `C:\\Users\\用户名\\AppData\\Local\\Obsidian\\Obsidian.exe`\n- Linux: 安装路径或 `/usr/bin/obsidian`"
         },
         "Markdown-Open-Typora-Obsidian.obsidianVaultPath": {
           "type": "string",

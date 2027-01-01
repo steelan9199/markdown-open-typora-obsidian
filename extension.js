@@ -93,20 +93,6 @@ async function openWithObsidian() {
 
   const config = vscode.workspace.getConfiguration(CONFIG_NS);
 
-  let obsidianExe = config.get("obsidianPath", "");
-  if (!obsidianExe) {
-    const choice = await vscode.window.showWarningMessage(
-      "尚未配置 Obsidian 路径，是否现在设置？",
-      "设置路径",
-    );
-    if (choice === "设置路径") {
-      obsidianExe = await promptForExePath("Obsidian", "obsidianPath");
-    }
-    if (!obsidianExe) {
-      return;
-    }
-  }
-
   let vaultPath = resolvePath(config.get("obsidianVaultPath", ""));
   if (!vaultPath) {
     const choice = await vscode.window.showWarningMessage(
@@ -172,9 +158,44 @@ async function openWithObsidian() {
     }
   }
 
-  const relativePath = `external-notes-temp/${fileName}`;
-  const cmd = `"${obsidianExe}" open path="${relativePath}"`;
+  // Let Obsidian read the latest saved content, otherwise the line passed
+  // below could point at a different place than what is on disk.
+  if (editor.document.isDirty) {
+    try {
+      await editor.document.save();
+    } catch (saveErr) {
+      vscode.window.showWarningMessage(`保存失败，光标位置可能不准: ${saveErr.message}`);
+    }
+  }
 
+  // Open through the paired Obsidian plugin (obsidian-open-in-vscode), which
+  // handles this URI and puts the cursor on the matching line and column.
+  const cursor = editor.selection.active;
+  const relativePath = `external-notes-temp/${fileName}`;
+  const uri =
+    `obsidian://open-in-vscode?vault=${encodeURIComponent(path.basename(vaultPath))}` +
+    `&file=${encodeURIComponent(relativePath)}` +
+    `&line=${cursor.line + 1}&col=${cursor.character + 1}`;
+
+  let opened = false;
+  try {
+    opened = await vscode.env.openExternal(vscode.Uri.parse(uri));
+  } catch (err) {
+    opened = false;
+  }
+  if (opened) return;
+
+  // Fallback for machines where the URI protocol could not be launched:
+  // start Obsidian directly through its command line entry point.
+  const obsidianExe = config.get("obsidianPath", "");
+  if (!obsidianExe) {
+    vscode.window.showErrorMessage(
+      "无法唤起 Obsidian：请确认已安装 Obsidian，并在 Obsidian 中启用 open-in-vscode 插件；或在设置里填写 Obsidian 可执行文件路径作为回退。",
+    );
+    return;
+  }
+
+  const cmd = `"${obsidianExe}" open path="${relativePath}"`;
   exec(cmd, { cwd: vaultPath }, (error) => {
     if (error) {
       vscode.window.showErrorMessage(`无法启动 Obsidian: ${error.message}`);
